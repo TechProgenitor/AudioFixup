@@ -45,7 +45,7 @@ The following properties are added to the `IGPU` and/or `GFX#` device(s).
 | Property | Description |
 |---------|-------------|
 | `audio-patch-enable` | Enable the audio patching mechanism. |
-| `audio-port#-delay` | Configure the delay in microseconds after a hotplug event before handling a display change on the specified port. |
+| `audio-port#-delay` | Configure the delay in milliseconds after a hotplug event before handling a display change on the specified port. |
 | `audio-port#-info` | Set the `audio-codec-info` device property for a given `port-number` when hotplugged to a specified value. This property takes precedence over the individual byte-configuration properties. When it is specified, the individual byte properties below are ignored. |
 | `audio-port#-adr` | Set the `Codec Address` byte for a given `port-number` when hotplugged to a specified value. |
 | `audio-port#-afg` | Set the `Audio Function Group` byte for a given `port-number` when hotplugged to a specified value. |
@@ -56,7 +56,7 @@ The following properties are added to the `HDAS` or `HDEF` device.
 
 | Property | Description |
 |---------|-------------|
-| `afg-delay` | Configure the delay in microseconds before the AFG power state is set to D0. |
+| `afg-delay` | Configure the delay in milliseconds before the AFG power state is set to D0. |
 | `afg-recovery` | Restore the AFG power state to D0 after it enters a lower power state. |
 | `afg-force` | Force the AFG node to reinitialize when an audio output change is detected. Useful for DAW users who lose sound when switching between headphones and speakers. |
 | `afg-node` | Select the AFG node ID used for the `afg-delay` and `afg-recovery` device properties (default: 1). |

@@ -128,7 +128,7 @@ int HDAWAKE::wrapSetPowerState(AppleHDANode *that, uint powerState, bool force) 
     if (powerState == 0 && retrievedCurrentNodeID &&
         currentNodeBeingProcessed == callbackHDAWAKE->selectedNodeForRecovery &&
         isAnalogCodec && callbackHDAWAKE->d0EntryDelay > 0) {
-            IODelay(callbackHDAWAKE->d0EntryDelay);
+            IODelay(callbackHDAWAKE->d0EntryDelay * 1000);
     }
             
     int ret = FunctionCast(wrapSetPowerState, callbackHDAWAKE->orgSetPowerState)(that, powerState, force);
@@ -181,11 +181,11 @@ void HDAWAKE::loadConfiguration(DeviceInfo *deviceInfo) {
             }
             
             if (WIOKit::getOSDataValue(hdef, "afg-delay", callbackHDAWAKE->d0EntryDelay)) {
-                DBGLOG("afgondelay", "found afgondelay override %u", callbackHDAWAKE->d0EntryDelay);
+                DBGLOG("afgondelay", "found afg-delay override %u ms", callbackHDAWAKE->d0EntryDelay);
                 
                 // Delay cannot be longer than one second.
-                if (callbackHDAWAKE->d0EntryDelay > 1000000)
-                    callbackHDAWAKE->d0EntryDelay = 1000000;
+                if (callbackHDAWAKE->d0EntryDelay > 1000)
+                    callbackHDAWAKE->d0EntryDelay = 1000;
             }
             
         } else {

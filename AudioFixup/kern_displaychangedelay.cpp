@@ -85,14 +85,14 @@ IOReturn DISPLAYCHANGEDELAY::wrapDisplayChangeHandler(IOAccelDisplayPipe *that, 
     uint32_t delay = 0;
     
     if (WIOKit::getOSDataValue(currentGPU, portDelay, delay)) {
-        DBGLOG("displaychangedelay", "selected delay: %u", delay);
+        DBGLOG("displaychangedelay", "selected delay: %u ms", delay);
     }
     
-    if (delay > 1000000)
-        delay = 1000000;
+    if (delay > 1000)
+        delay = 1000;
     
     if (delay > 0)
-        IODelay(delay);
+        IODelay(delay * 1000);
     
     return FunctionCast(wrapDisplayChangeHandler, callbackDisplayChangeDelay->orgDisplayChangeHandler)(that, param_1, param_2, param_3, param_4);
 }
