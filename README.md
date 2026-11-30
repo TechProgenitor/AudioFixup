@@ -43,15 +43,15 @@ Example OpenCore entry:
 ### Device Properties
 The following properties can be configured for the `IGPU` and/or `GFX#` device(s).
 
-| Property | Description |
-|---------|-------------|
-| `audio-patch-enable` | Enable the audio patching mechanism. |
-| `audio-port#-delay` | Configure the delay in milliseconds after a hotplug event before handling a display change on the specified port. |
-| `audio-port#-info` | Set the `audio-codec-info` device property for a given `port-number` when hotplugged to a specified value. This property takes precedence over the individual byte-configuration properties. When it is specified, the individual byte properties below are ignored. |
-| `audio-port#-adr` | Set the `Codec Address` byte for a given `port-number` when hotplugged to a specified value. |
-| `audio-port#-afg` | Set the `Audio Function Group` byte for a given `port-number` when hotplugged to a specified value. |
-| `audio-port#-pin` | Set the `Digital Pin` byte for a given `port-number` when hotplugged to a specified value. |
-| `audio-port#-end` | Set the `Active Display Endpoint` byte for a given `port-number` when hotplugged to a specified value. |
+| Property             | Type       | Description |
+| -------------------- | ---------- |-------------|
+| `audio-patch-enable` | Boolean    | Enable the audio patching mechanism. |
+| `audio-port#-delay`  | Integer    | Configure the delay in milliseconds after a hotplug event before handling a display change on the specified port. |
+| `audio-port#-info`   | Data       | Set the `audio-codec-info` device property for a given `port-number` when hotplugged to a specified value. This property takes precedence over the individual byte-configuration properties. When it is specified, the individual byte properties below are ignored. |
+| `audio-port#-adr`    | Integer    | Set the `Codec Address` byte for a given `port-number` when hotplugged to a specified value. |
+| `audio-port#-afg`    | Integer    | Set the `Audio Function Group` byte for a given `port-number` when hotplugged to a specified value. |
+| `audio-port#-pin`    | Integer    | Set the `Digital Pin` byte for a given `port-number` when hotplugged to a specified value. |
+| `audio-port#-end`    | Integer    | Set the `Active Display Endpoint` byte for a given `port-number` when hotplugged to a specified value. |
 
 The following properties can be configured for the `HDAS` or `HDEF` device.
 
