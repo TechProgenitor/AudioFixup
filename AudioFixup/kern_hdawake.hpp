@@ -13,6 +13,7 @@
 #include <IOKit/audio/IOAudioStream.h>
 
 class AppleHDAEngineOutput;
+class AppleHDADriver;
 class AppleHDANode;
 class DeviceInfo;
 
@@ -35,7 +36,10 @@ private:
      * @param address kinfo load address
      * @param size    kinfo memory size
      */
-    void processKext(KernelPatcher &patcher, size_t index,
+    void processAppleHDA(KernelPatcher &patcher, size_t index,
+                     mach_vm_address_t address, size_t size);
+    
+    void processIOHDAFamily(KernelPatcher &patcher, size_t index,
                      mach_vm_address_t address, size_t size);
     
     void loadConfiguration(DeviceInfo *deviceInfo);
@@ -94,12 +98,40 @@ private:
      */
     mach_vm_address_t orgPerformFormatChange {0};
     
+    /**
+     *  Hooked logTags method
+     */
+    static void wrapLogTags(AppleHDADriver *that, uint param1, uint param2);
+    
+    /**
+     *  AppleHDADriver::logTags original method
+     */
+    mach_vm_address_t orgLogTags {0};
+    
     AppleHDANode *AFGNodePtr = nullptr;
+    
+    /**
+     *  Prototype of orgExecuteVerb
+     */
+    using t_ExecuteVerb = IOReturn (*)(void *, uint16_t, uint16_t, uint16_t, unsigned int *, bool);
+    
+    /**
+     *  Original executeVerb function
+     */
+    t_ExecuteVerb orgExecuteVerb {};
     
     /**
      * Current progress mask
      */
-    struct ProcessingState {
+    struct ProcessingIOHDAFamilyState {
+        enum {
+            NothingReady = 0,
+            HDAPatched = 2,
+            EverythingDone = HDAPatched,
+        };
+    };
+    
+    struct ProcessingAppleHDAState {
         enum {
             NothingReady = 0,
             HDAPatched = 2,
@@ -107,7 +139,8 @@ private:
         };
     };
 
-    int progressState {ProcessingState::NothingReady};
+    int progressIOHDAFamilyState {ProcessingIOHDAFamilyState::NothingReady};
+    int progressAppleHDAState {ProcessingAppleHDAState::NothingReady};
 };
 
 #endif /* kern_hdawake_hpp */
