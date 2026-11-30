@@ -7,6 +7,7 @@ A Lilu plugin for macOS that fixes various audio-related issues.
 - Configure HDMI and DisplayPort audio codec information.
 - Delay and defer D0 power state transitions for the AFG node.
 - Delay display change handling to give GPU audio codecs time to initialize.
+- Execute configurable HDA verb sequences in response to audio device insertion and removal events.
 
 ### Compatibility
 Designed for macOS Catalina (10.15) through macOS Tahoe (26).
@@ -40,7 +41,7 @@ Example OpenCore entry:
 ```
 
 ### Device Properties
-The following properties are added to the `IGPU` and/or `GFX#` device(s).
+The following properties can be configured for the `IGPU` and/or `GFX#` device(s).
 
 | Property | Description |
 |---------|-------------|
@@ -52,7 +53,7 @@ The following properties are added to the `IGPU` and/or `GFX#` device(s).
 | `audio-port#-pin` | Set the `Digital Pin` byte for a given `port-number` when hotplugged to a specified value. |
 | `audio-port#-end` | Set the `Active Display Endpoint` byte for a given `port-number` when hotplugged to a specified value. |
 
-The following properties are added to the `HDAS` or `HDEF` device.
+The following properties can be configured for the `HDAS` or `HDEF` device.
 
 | Property | Description |
 |---------|-------------|
@@ -60,6 +61,42 @@ The following properties are added to the `HDAS` or `HDEF` device.
 | `afg-recovery` | Restore the AFG power state to D0 after it enters a lower power state. |
 | `afg-force` | Force the AFG node to reinitialize when an audio output change is detected. Useful for DAW users who lose sound when switching between headphones and speakers. |
 | `afg-node` | Select the AFG node ID used for the `afg-delay` and `afg-recovery` device properties (default: 1). |
+
+### IOAudioEvents
+AudioFixup supports configurable HDA verb execution in response to audio device insertion and removal events. Events are configured through the `IOAudioEvents` property dictionary provided by `AudioFixupFriend`. AudioFixupFriend is a companion codeless kernel extension that provides hardware-specific event configurations to AudioFixup.
+
+#### Supported Devices
+The `Devices` dictionary defines the audio devices and their corresponding insertion and removal event configurations.
+
+| Device         | Type       | Description                   |
+| -------------- | ---------- | ----------------------------- |
+| `LineOut`      | Dictionary | Line-level audio output       |
+| `Speaker`      | Dictionary | Internal or external speakers |
+| `Headphone`    | Dictionary | Headphone output              |
+| `SPDIFOut`     | Dictionary | Digital audio output          |
+| `LineIn`       | Dictionary | Line-level audio input        |
+| `MicIn`        | Dictionary | Microphone input              |
+| `SPDIFIn`      | Dictionary | Digital audio input           |
+| `Headphone2`   | Dictionary | Secondary headphone output    |
+| `ExternalMic`  | Dictionary | External microphone           |
+| `ExternalMic2` | Dictionary | Secondary external microphone |
+
+#### Supported Events
+Each device can define separate event arrays for insertion and removal, allowing different command sequences to execute depending on the device's connection state.
+
+| Event       | Type  | Description                          |
+| ----------- | ----- | ------------------------------------ |
+| `Inserted`  | Array | Executed when the device is inserted |
+| `Extracted` | Array | Executed when the device is removed  |
+
+#### Event Properties
+Each event is configured as an array of dictionaries, with each dictionary defining an individual command and its optional properties.
+
+| Property  | Type    | Description                                         |
+| --------- | ------- | --------------------------------------------------- |
+| `Command` | Data    | Four-byte HDA verb command                          |
+| `Delay`   | Integer | Delay before executing the command, in milliseconds |
+| `Comment` | String  | Optional description of the command                 |
 
 ### Boot Arguments
 
