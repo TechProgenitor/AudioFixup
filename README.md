@@ -63,7 +63,7 @@ The following properties can be configured for the `HDAS` or `HDEF` device in yo
 | `afg-node`     | Data    | Select the AFG node ID used for the `afg-delay` and `afg-recovery` device properties (default: 1). The value is one byte of data in little-endian order.        |
 
 ### IOAudioEvents
-AudioFixup supports configurable HDA verb execution in response to audio device insertion and removal events. Events are configured through the `IOAudioEvents` property dictionary provided by `AudioFixupFriend`. AudioFixupFriend is a companion codeless kernel extension that provides hardware-specific event configurations to AudioFixup.
+AudioFixup supports configurable HDA verb execution in response to audio device insertion and removal events. Events are configured through the `IOAudioEvents` property dictionary provided by [AudioFixupFriend](https://github.com/TechProgenitor/AudioFixup/tree/main/AudioFixupFriend.kext). AudioFixupFriend is a companion codeless kernel extension that provides hardware-specific event configurations to AudioFixup.
 
 #### Supported Devices
 The `Devices` dictionary defines the audio devices and their corresponding insertion and removal event configurations.
