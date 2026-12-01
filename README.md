@@ -62,8 +62,39 @@ The following properties can be configured for the `HDAS` or `HDEF` device in yo
 | `afg-force`    | Boolean | Force the AFG node to reinitialize when an audio output change is detected. Useful for DAW users who lose sound when switching between headphones and speakers. |
 | `afg-node`     | Data    | Select the AFG node ID used for the `afg-delay` and `afg-recovery` device properties (default: 1). The value is one byte of data in little-endian order.        |
 
+## AudioFixupFriend
+[AudioFixupFriend.kext](https://github.com/TechProgenitor/AudioFixup/tree/main/AudioFixupFriend.kext) is a companion codeless kernel extension that provides hardware-specific event configuration to AudioFixup. AudioFixupFriend separates hardware-specific configuration from AudioFixup's runtime implementation, allowing developers to create and distribute their own configurations without modifying the main project.
+
+### Installation
+
+1. Copy `AudioFixupFriend.kext` to the `Kexts` folder on your bootloader's EFI partition.
+2. Add `AudioFixupFriend.kext` to the `Kernel -> Add` section of your `config.plist`, after `AudioFixup.kext`.
+
+Example OpenCore entry:
+
+```xml
+<dict>
+    <key>Arch</key>
+    <string>x86_64</string>
+    <key>BundlePath</key>
+    <string>AudioFixupFriend.kext</string>
+    <key>Comment</key>
+    <string>AudioFixupFriend</string>
+    <key>Enabled</key>
+    <true/>
+    <key>ExecutablePath</key>
+    <string></string>
+    <key>MaxKernel</key>
+    <string>25.99.99</string>
+    <key>MinKernel</key>
+    <string>19.0.0</string>
+    <key>PlistPath</key>
+    <string>Contents/Info.plist</string>
+</dict>
+```
+
 ### IOAudioEvents
-AudioFixup supports configurable HDA verb execution in response to audio device insertion and removal events. Events are configured through the `IOAudioEvents` property dictionary provided by `AudioFixupFriend`. [AudioFixupFriend](https://github.com/TechProgenitor/AudioFixup/tree/main/AudioFixupFriend.kext) is a companion codeless kernel extension that provides hardware-specific event configurations to AudioFixup.
+AudioFixup supports configurable HDA verb execution in response to audio device insertion and removal events. Events are configured through the `IOAudioEvents` property dictionary provided by `AudioFixupFriend`.
 
 #### Supported Devices
 The `Devices` dictionary defines the audio devices and their corresponding insertion and removal event configurations.
