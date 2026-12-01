@@ -100,12 +100,12 @@ Each event is configured as an array of dictionaries, with each dictionary defin
 
 ### Boot Arguments
 
-| Argument | Description |
-|---------|-------------|
-| `audio-codec-info` | Apple boot-arg which sets the `audio-codec-info` device property on all hotplugged ports to a specified value. This argument takes precedence over the `audio-port#-info` property. When it is specified, the `audio-port#-info` property is ignored.|
-| `-afbeta` | Enable AudioFixup on unsupported macOS versions (26 and below are enabled by default) |
-| `-afdbg` | Enable debug printing (available in DEBUG binaries) |
-| `-afoff` | Disable AudioFixup |
+| Argument           | Type    | Description   |
+| ------------------ | ------- | ------------- |
+| `audio-codec-info` | Integer | Apple boot-arg which sets the `audio-codec-info` device property on all hotplugged ports to a specified value. This argument takes precedence over the `audio-port#-info` property. When it is specified, the `audio-port#-info` property is ignored.|
+| `-afbeta`          |         | Enable AudioFixup on unsupported macOS versions (26 and below are enabled by default) |
+| `-afdbg`           |         | Enable debug printing (available in DEBUG binaries) |
+| `-afoff`           |         | Disable AudioFixup |
 
 ### Downloads
 Available on the [releases](https://github.com/TechProgenitor/AudioFixup/releases) page.
