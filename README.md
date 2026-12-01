@@ -77,7 +77,7 @@ The following properties can be configured for the `HDAS` or `HDEF` device in yo
 ### Installation
 
 1. Copy `AudioFixupFriend.kext` to the `Kexts` folder on your bootloader's EFI partition.
-2. Add `AudioFixupFriend.kext` to the `Kernel -> Add` section of your `config.plist`, after `AudioFixup.kext`.
+2. Add `AudioFixupFriend.kext` to the `Kernel -> Add` section of your `config.plist`.
 
 Example OpenCore entry:
 
