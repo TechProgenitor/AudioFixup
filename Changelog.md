@@ -1,6 +1,11 @@
 AudioFixup Changelog
 =============================
 
+#### v1.3.0
+- Added `AudioFixupFriend`, an optional companion codeless kernel extension that provides hardware-specific event configuration to AudioFixup.
+- Added `IOAudioEvents` documentation for configuring HDA verb command sequences in response to audio device events.
+- Changed `afg-delay` and `audio-port#-delay` configuration units from microseconds to milliseconds.
+
 #### v1.2.1
 - Remove the `afg-codec` configuration property.
 - Automatically identify analog codecs using PCI vendor IDs.
