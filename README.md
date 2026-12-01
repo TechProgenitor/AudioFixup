@@ -62,6 +62,15 @@ The following properties can be configured for the `HDAS` or `HDEF` device in yo
 | `afg-force`    | Boolean | Force the AFG node to reinitialize when an audio output change is detected. Useful for DAW users who lose sound when switching between headphones and speakers. |
 | `afg-node`     | Data    | Select the AFG node ID used for the `afg-delay` and `afg-recovery` device properties (default: 1). The value is one byte of data in little-endian order.        |
 
+### Boot Arguments
+
+| Argument           | Type    | Description   |
+| ------------------ | ------- | ------------- |
+| `audio-codec-info` | Integer | Apple boot-arg which sets the `audio-codec-info` device property on all hotplugged ports to a specified value. This argument takes precedence over the `audio-port#-info` property. When it is specified, the `audio-port#-info` property is ignored.|
+| `-afbeta`          | None    | Enable AudioFixup on unsupported macOS versions (26 and below are enabled by default) |
+| `-afdbg`           | None    | Enable debug printing (available in DEBUG binaries) |
+| `-afoff`           | None    | Disable AudioFixup |
+
 ## AudioFixupFriend
 [AudioFixupFriend.kext](https://github.com/TechProgenitor/AudioFixup/tree/main/AudioFixupFriend.kext) is a companion codeless kernel extension that provides hardware-specific event configuration to AudioFixup. AudioFixupFriend separates hardware-specific configuration from AudioFixup's runtime implementation, allowing developers to create and distribute their own configurations without modifying the main project.
 
@@ -128,15 +137,6 @@ Each event is configured as an array of dictionaries, with each dictionary defin
 | `Command` | Data    | Four-byte HDA verb command                          |
 | `Delay`   | Integer | Delay before executing the command, in milliseconds |
 | `Comment` | String  | Optional description of the command                 |
-
-### Boot Arguments
-
-| Argument           | Type    | Description   |
-| ------------------ | ------- | ------------- |
-| `audio-codec-info` | Integer | Apple boot-arg which sets the `audio-codec-info` device property on all hotplugged ports to a specified value. This argument takes precedence over the `audio-port#-info` property. When it is specified, the `audio-port#-info` property is ignored.|
-| `-afbeta`          | None    | Enable AudioFixup on unsupported macOS versions (26 and below are enabled by default) |
-| `-afdbg`           | None    | Enable debug printing (available in DEBUG binaries) |
-| `-afoff`           | None    | Disable AudioFixup |
 
 ### Downloads
 Available on the [releases](https://github.com/TechProgenitor/AudioFixup/releases) page.
