@@ -138,10 +138,10 @@ Each event is configured as an array of dictionaries, with each dictionary defin
 | `Delay`   | Integer | Delay before executing the command, in milliseconds |
 | `Comment` | String  | Optional description of the command                 |
 
-### Downloads
+## Downloads
 Available on the [releases](https://github.com/TechProgenitor/AudioFixup/releases) page.
 
-### Credits
+## Credits
 - [Apple](https://www.apple.com) for macOS  
 - [vit9696](https://github.com/vit9696) for [Lilu](https://github.com/acidanthera/Lilu)
 - [TechProgenitor](https://github.com/TechProgenitor/) for writing the software and maintaining it
