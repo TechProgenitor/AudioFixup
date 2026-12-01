@@ -41,7 +41,7 @@ Example OpenCore entry:
 ```
 
 ### Device Properties
-The following properties can be configured for the `IGPU` and/or `GFX#` device(s).
+The following properties can be configured for the `IGPU` and/or `GFX#` device(s) in your `config.plist`.
 
 | Property             | Type       | Description |
 | -------------------- | ---------- |-------------|
@@ -53,7 +53,7 @@ The following properties can be configured for the `IGPU` and/or `GFX#` device(s
 | `audio-port#-pin`    | Integer    | Set the `Digital Pin` byte for a given `port-number` when hotplugged to a specified value. |
 | `audio-port#-end`    | Integer    | Set the `Active Display Endpoint` byte for a given `port-number` when hotplugged to a specified value. |
 
-The following properties can be configured for the `HDAS` or `HDEF` device.
+The following properties can be configured for the `HDAS` or `HDEF` device in your `config.plist`.
 
 | Property       | Type    | Description                                                                                                                                                     |
 | -------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
