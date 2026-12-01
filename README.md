@@ -72,7 +72,7 @@ The following properties can be configured for the `HDAS` or `HDEF` device in yo
 | `-afoff`           | None    | Disable AudioFixup |
 
 ## AudioFixupFriend
-[AudioFixupFriend.kext](https://github.com/TechProgenitor/AudioFixup/tree/main/AudioFixupFriend.kext) is a companion codeless kernel extension that provides hardware-specific event configuration to AudioFixup. AudioFixupFriend separates hardware-specific configuration from AudioFixup's runtime implementation, allowing developers to create and distribute their own configurations without modifying the main project.
+[AudioFixupFriend.kext](https://github.com/TechProgenitor/AudioFixup/tree/main/AudioFixupFriend.kext) is an optional companion codeless kernel extension that provides hardware-specific event configuration to AudioFixup. AudioFixupFriend separates hardware-specific configuration from AudioFixup's runtime implementation, allowing developers to create and distribute their own configurations without modifying the main project.
 
 ### Installation
 
