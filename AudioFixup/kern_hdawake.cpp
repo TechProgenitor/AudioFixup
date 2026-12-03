@@ -76,25 +76,70 @@ void HDAWAKE::deinit() {
     
 }
 
-int HDAWAKE::performFormatChange(AppleHDAEngineOutput *that, IOAudioStream *stream, const IOAudioStreamFormat *format, const IOAudioSampleRate *samplerate) {
-    int ret = FunctionCast(performFormatChange, callbackHDAWAKE->orgPerformFormatChange)(that, stream, format, samplerate);
-    if (callbackHDAWAKE->AFGNodePtr && callbackHDAWAKE->afgForceEnabled) {
+int HDAWAKE::wrapPerformFormatChange(AppleHDAEngineOutput *that, IOAudioStream *stream, const IOAudioStreamFormat *format, const IOAudioSampleRate *samplerate) {
+    int ret = FunctionCast(wrapPerformFormatChange, callbackHDAWAKE->orgPerformFormatChange)(that, stream, format, samplerate);
+    
+    uint32_t AFGLowPowerState = 0;
+    bool retrievedAFGLowPowerState = false;
+    
+    // check if afg-force is enabled
+    if (callbackHDAWAKE->afgForceEnabled && callbackHDAWAKE->orgExecuteVerb && that) {
         auto deviceInfo = DeviceInfo::create();
         if (deviceInfo) {
+            
+            // get the HDEF IORegistry pointer
             auto hdef = deviceInfo->audioBuiltinAnalog;
             if (hdef) {
-                uint32_t AFGLowPowerState = 0;
+                
+                // check if the AFGLowPowerState device property exists
                 if (WIOKit::getOSDataValue(hdef, "AFGLowPowerState", AFGLowPowerState)) {
+                    retrievedAFGLowPowerState = true;
                     DBGLOG("afg", "AFG low-power state: %u", AFGLowPowerState);
-                    wrapSetPowerState(callbackHDAWAKE->AFGNodePtr, AFGLowPowerState, true);
-                    if (!callbackHDAWAKE->afgRecoveryEnabled) {
-                        wrapSetPowerState(callbackHDAWAKE->AFGNodePtr, 0, true);
-                    }
-                } else {
-                    SYSLOG("afg", "failed to retrieve AFGLowPowerState");
                 }
             }
+            
+            // cleanup HDEF pointer
             DeviceInfo::deleter(deviceInfo);
+        }
+        
+        if (retrievedAFGLowPowerState) {
+            
+            // Walk up the IORegistry to the IOHDACodecDevice pointer
+            IOService *service = OSDynamicCast(IOService, (OSObject *)that);
+            
+            for (int i = 0; service && i < 5; i++) {
+                service = service->getProvider();
+            }
+            
+            IORegistryEntry *IOHDACodecDevice = service;
+            
+            // Defensive check to ensure the above for loop completed successfully.
+            if (IOHDACodecDevice) {
+                
+                // Retrieve the vendor ID device property of IOHDACodecDevice
+                // to ensure that we acquired the correct IORegistry pointer.
+                auto vendorID = OSDynamicCast(OSNumber, IOHDACodecDevice->getProperty("IOHDACodecVendorID"));
+                
+                // Check that the vendor ID property was retrieved successfully.
+                if (vendorID) {
+                    uint16_t codecVendor = vendorID->unsigned32BitValue() >> 16;
+                    
+                    // Block events from GPU audio codecs.
+                    if (codecVendor != 0x8086 &&  // Intel
+                        codecVendor != 0x1002 &&  // AMD
+                        codecVendor != 0x10DE) {  // NVIDIA
+                        
+                        // Execute the verb command.
+                        unsigned int output = 0;
+                        callbackHDAWAKE->orgExecuteVerb(IOHDACodecDevice, 0x1, 0x705, 0x3, &output, true);
+                        // If afg-recovery isn't enabled send a D0 verb command to the codec
+                        if (!callbackHDAWAKE->afgRecoveryEnabled) {
+                            unsigned int output = 0;
+                            callbackHDAWAKE->orgExecuteVerb(IOHDACodecDevice, 0x1, 0x705, 0x0, &output, true);
+                        }
+                    }
+                }
+            }
         }
     }
     return ret;
@@ -117,12 +162,6 @@ int HDAWAKE::wrapSetPowerState(AppleHDANode *that, uint powerState, bool force) 
                         currentVendorID != 0x1002 &&  // AMD
                         currentVendorID != 0x10DE;    // NVIDIA
     }
-    
-    // Capture AppleHDANode pointer for afg-force device property.
-    if (!callbackHDAWAKE->AFGNodePtr && retrievedCurrentNodeID &&
-        currentNodeBeingProcessed == callbackHDAWAKE->selectedNodeForRecovery &&
-        retrievedCurrentVendorProductID && isAnalogCodec)
-        callbackHDAWAKE->AFGNodePtr = that;
     
     // Delay entry into D0 for the selected AFG node.
     if (powerState == 0 && retrievedCurrentNodeID &&
@@ -388,7 +427,7 @@ void HDAWAKE::processAppleHDA(KernelPatcher &patcher, size_t index, mach_vm_addr
             
             KernelPatcher::RouteRequest requests[] {
                 KernelPatcher::RouteRequest("__ZN12AppleHDANode13setPowerStateEjb", wrapSetPowerState, orgSetPowerState),
-                KernelPatcher::RouteRequest(symPerformFormatChange, performFormatChange, orgPerformFormatChange),
+                KernelPatcher::RouteRequest(symPerformFormatChange, wrapPerformFormatChange, orgPerformFormatChange),
                 KernelPatcher::RouteRequest("__ZN14AppleHDADriver7logTagsEjj", wrapLogTags, orgLogTags)
             };
             patcher.routeMultiple(index, requests, address, size);

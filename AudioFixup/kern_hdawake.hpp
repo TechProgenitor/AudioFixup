@@ -91,7 +91,7 @@ private:
     /**
      *  Hooked performFormatChange method triggering a verb sequence on jack event
      */
-    static int performFormatChange(AppleHDAEngineOutput *that, IOAudioStream *stream, const IOAudioStreamFormat *format, const IOAudioSampleRate *samplerate);
+    static int wrapPerformFormatChange(AppleHDAEngineOutput *that, IOAudioStream *stream, const IOAudioStreamFormat *format, const IOAudioSampleRate *samplerate);
     
     /**
      *  AppleHDAEngineOutput::performFormatChange original method
@@ -107,8 +107,6 @@ private:
      *  AppleHDADriver::logTags original method
      */
     mach_vm_address_t orgLogTags {0};
-    
-    AppleHDANode *AFGNodePtr = nullptr;
     
     /**
      *  Prototype of orgExecuteVerb
