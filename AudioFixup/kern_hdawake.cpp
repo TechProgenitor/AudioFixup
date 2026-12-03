@@ -134,6 +134,8 @@ int HDAWAKE::wrapPerformFormatChange(AppleHDAEngineOutput *that, IOAudioStream *
                         callbackHDAWAKE->orgExecuteVerb(IOHDACodecDevice, 0x1, 0x705, 0x3, &output, true);
                         // If afg-recovery isn't enabled send a D0 verb command to the codec
                         if (!callbackHDAWAKE->afgRecoveryEnabled) {
+                            if (callbackHDAWAKE->d0EntryDelay > 0)
+                                IODelay(callbackHDAWAKE->d0EntryDelay * 1000);
                             unsigned int output = 0;
                             callbackHDAWAKE->orgExecuteVerb(IOHDACodecDevice, 0x1, 0x705, 0x0, &output, true);
                         }
