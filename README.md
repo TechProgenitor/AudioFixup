@@ -1,7 +1,7 @@
 AudioFixup
 ===================
 
-A Lilu plugin for macOS that extends Apple's audio drivers to support non-Apple audio codecs.
+A Lilu plugin for macOS that enables native audio for unsupported codecs.
 
 ### Features
 - Inject audio layout and platform configurations.
