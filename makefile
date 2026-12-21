@@ -3,7 +3,8 @@ DIST=AudioFixup
 BUILDDIR=./build
 INFO_PLIST=./AudioFixup/Info.plist
 VERSION := $(shell /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$(INFO_PLIST)")
-
+FRIEND_INFO_PLIST=./AudioFixupFriend.kext/Contents/Info.plist
+FRIEND_VERSION := $(shell /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$(FRIEND_INFO_PLIST)")
 LILU_URL=https://github.com/acidanthera/Lilu.git
 SDK_URL=https://github.com/acidanthera/MacKernelSDK.git
 
@@ -36,3 +37,4 @@ dist: all
 	mkdir -p ./dist
 	ditto -c -k --sequesterRsrc --keepParent --zlibCompressionLevel 9 $(BUILDDIR)/Debug/$(KEXT) ./dist/$(DIST)-$(VERSION)-DEBUG.zip
 	ditto -c -k --sequesterRsrc --keepParent --zlibCompressionLevel 9 $(BUILDDIR)/Release/$(KEXT) ./dist/$(DIST)-$(VERSION)-RELEASE.zip
+	ditto -c -k --sequesterRsrc --keepParent --zlibCompressionLevel 9 ./AudioFixupFriend.kext ./dist/AudioFixupFriend-$(FRIEND_VERSION).zip
