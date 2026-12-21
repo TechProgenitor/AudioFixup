@@ -22,6 +22,19 @@ private:
 	 *  Private self instance for callbacks
 	 */
 	static AUDIOFIXUP *callbackAudio;
+    
+    void renameAudioDevices();
+    
+    /**
+     * Patch kext if needed and prepare other patches
+     *
+     * @param patcher KernelPatcher instance
+     * @param index   kinfo handle
+     * @param address kinfo load address
+     * @param size    kinfo memory size
+     */
+    void applyPatches(KernelPatcher &patcher, size_t index,
+                     mach_vm_address_t address, size_t size);
 
 	/**
 	 *  Codec Info fixes instance

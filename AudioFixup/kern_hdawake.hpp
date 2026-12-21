@@ -47,6 +47,8 @@ private:
     bool afgForceEnabled = false;
     uint8_t selectedNodeForRecovery = 1;
     uint32_t d0EntryDelay = 0;
+    
+    static void executeAudioEvent(AppleHDADriver *that, OSArray *currentEvent);
 
     /**
      * setPowerState wrapper
@@ -84,6 +86,30 @@ private:
     static void recoverAFG(thread_call_param_t param0, thread_call_param_t param1);
     
     /**
+     * AppleHDADriver::protectedPowerChangeAction original method
+     */
+    static IOReturn wrapProtectedPowerChangeAction(AppleHDADriver *that, uint32_t powerState);
+    
+    /**
+     *  @enum IOAudioDevicePowerState
+     *  @abstract Identifies the power state of the audio device
+     *  @discussion A newly created IOAudioDevices defaults to the idle state.
+     *  @constant kIOAudioDeviceSleep State set when the system is going to sleep
+     *  @constant kIOAudioDeviceIdle State when the system is awake but none of the IOAudioEngines are in use
+     *  @constant kIOAudioDeviceActive State when one ore more IOAudioEngines are in use.  This state transition must complete before the system will begin playing audio.
+     */
+    enum ALCAudioDevicePowerState {
+        AudioDeviceSleep  = 0, // When sleeping
+        AudioDeviceIdle   = 1, // When no audio engines running
+        AudioDeviceActive = 2  // audio engines running
+    };
+
+    /**
+     * Original protectedPowerChangeAction function
+     */
+    mach_vm_address_t orgProtectedPowerChangeAction {0};
+    
+    /**
      *  performFormatChange method symbol
      */
     static constexpr const char *symPerformFormatChange = "__ZN20AppleHDAEngineOutput19performFormatChangeEP13IOAudioStreamPK20_IOAudioStreamFormatPK18_IOAudioSampleRate";
@@ -117,6 +143,29 @@ private:
      *  Original executeVerb function
      */
     t_ExecuteVerb orgExecuteVerb {};
+    
+    /**
+     *  AppleHDADriver::startAction original method
+     */
+    static int wrapStartAction(AppleHDADriver *that);
+    
+    uint32_t orgLayoutID = 0;
+    bool layoutIDSubstituted = false;
+    
+    /**
+     *  Original startAction function
+     */
+    mach_vm_address_t orgStartAction {0};
+    
+    /**
+     *  AppleHDADriver::completeStart original method
+     */
+    static uint wrapCompleteStart(AppleHDADriver *that);
+    
+    /**
+     *  Original completeStart function
+     */
+    mach_vm_address_t orgCompleteStart {0};
     
     /**
      * Current progress mask

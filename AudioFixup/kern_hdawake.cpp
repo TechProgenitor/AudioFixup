@@ -76,6 +76,154 @@ void HDAWAKE::deinit() {
     
 }
 
+void HDAWAKE::executeAudioEvent(AppleHDADriver *that, OSArray *currentEvent) {
+    
+    // Iterate event dictionaries
+    // Read Command and Delay
+    // Decode HDA verb
+    // Execute verb
+    
+    if (currentEvent) {
+        
+        // Iterate through all verb commands assigned to the audio event.
+        for (unsigned int i = 0; i < currentEvent->getCount(); i++) {
+            
+            // Retrieve pointer to the current verb command.
+            auto event = OSDynamicCast(OSDictionary, currentEvent->getObject(i));
+            if (event) {
+                
+                // Retrieve Command and Delay Information
+                auto command = OSDynamicCast(OSData, event->getObject("Command"));
+                auto delay = OSDynamicCast(OSNumber, event->getObject("Delay"));
+                
+                // Run the delay in milliseconds.
+                if (delay) {
+                    auto delayMs = delay->unsigned32BitValue();
+                    delayMs = min(delayMs, 1000U);
+                    IODelay(delayMs * 1000);
+                }
+                
+                // Execute the verb command.
+                if (command && command->getLength() == 4) {
+                    
+                    // Retrieve the raw command data as an array of individual bytes.
+                    const auto bytes = static_cast<const uint8_t *>(command->getBytesNoCopy());
+                    
+                    // Combine the four command bytes into a single 32-bit HDA command (big-endian).
+                    // Cast to 32-bit to accommodate bit shifting.
+                    // HDA command format:
+                    // | Reserved (5 bits) | NID (7 bits) | Verb (12 bits) | Parameter (8 bits) |
+                    if (bytes) {
+                        uint32_t verbCommand =
+                        (static_cast<uint32_t>(bytes[0]) << 24) |
+                        (static_cast<uint32_t>(bytes[1]) << 16) |
+                        (static_cast<uint32_t>(bytes[2]) << 8) |
+                        static_cast<uint32_t>(bytes[3]);
+                        
+                        // Extract command data into args for the execute verb function.
+                        uint16_t nid = (verbCommand >> 20) & 0x7F;
+                        uint16_t verb = (verbCommand >> 8) & 0xFFF;
+                        uint16_t param = verbCommand & 0xFF;
+                        
+                        // Check that the execute verb function pointer and AppleHDADriver pointer are active.
+                        if (callbackHDAWAKE->orgExecuteVerb && that) {
+                            
+                            // Cast the AppleHDADriver pointer into an IORegistry pointer.
+                            IORegistryEntry *IOHDACodecDevice = reinterpret_cast<IORegistryEntry *>(that);
+                            
+                            // Walk up the IORegistry hierarchy to retrieve the IOHDACodecDevice pointer.
+                            for (int i = 0; i < 4; i++) {
+                                
+                                // Defensive check for null to prevent a kernel panic.
+                                if (!IOHDACodecDevice)
+                                    break;
+                                
+                                // Retrieve the next parent IORegistry pointer.
+                                IOHDACodecDevice = IOHDACodecDevice->getParentEntry(gIOServicePlane);
+                            }
+                            
+                            // Defensive check to ensure the above for loop completed successfully.
+                            if (IOHDACodecDevice) {
+                                
+                                // Retrieve the vendor ID device property of IOHDACodecDevice
+                                // to ensure that we acquired the correct IORegistry pointer.
+                                auto vendorID = OSDynamicCast(OSNumber, IOHDACodecDevice->getProperty("IOHDACodecVendorID"));
+                                
+                                // Check that the vendor ID property was retrieved successfully.
+                                if (vendorID) {
+                                    uint16_t codecVendor = vendorID->unsigned32BitValue() >> 16;
+                                    
+                                    // Block events from GPU audio codecs.
+                                    if (codecVendor != 0x8086 &&  // Intel
+                                        codecVendor != 0x1002 &&  // AMD
+                                        codecVendor != 0x10DE) {  // NVIDIA
+                                        
+                                        // Execute the verb command.
+                                        unsigned int output = 0;
+                                        callbackHDAWAKE->orgExecuteVerb(IOHDACodecDevice, nid, verb, param, &output, true);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+IOReturn HDAWAKE::wrapProtectedPowerChangeAction(AppleHDADriver *that, uint32_t powerState) {
+    IOReturn ret = FunctionCast(wrapProtectedPowerChangeAction, callbackHDAWAKE->orgProtectedPowerChangeAction)(that, powerState);
+    
+    IORegistryEntry *AppleHDACodecGeneric = reinterpret_cast<IORegistryEntry *>(that);
+    AppleHDACodecGeneric = AppleHDACodecGeneric->getParentEntry(gIOServicePlane);
+
+    if (AppleHDACodecGeneric) {
+        
+        auto sleepStatus = OSDynamicCast(OSBoolean, AppleHDACodecGeneric->getProperty("af-sleep-status"));
+        bool sleeping = sleepStatus && sleepStatus->getValue();
+
+        if (powerState == AudioDeviceSleep) {
+            AppleHDACodecGeneric->setProperty("af-sleep-status", kOSBooleanTrue);
+        } else if (sleeping && (powerState == AudioDeviceIdle || powerState == AudioDeviceActive)) {
+            // Dispatch configured wake verbs.
+            AppleHDACodecGeneric->setProperty("af-sleep-status", kOSBooleanFalse);
+            
+            // Retrieve the HDEF IORegistry pointer.
+            auto deviceInfo = DeviceInfo::create();
+            if (deviceInfo) {
+                auto hdef = deviceInfo->audioBuiltinAnalog;
+                if (hdef) {
+                    
+                    // Retrieve the IOAudioEvents property.
+                    auto audioEvents = OSDynamicCast(OSDictionary, hdef->getProperty("IOAudioEvents"));
+                    
+                    // Check if the IOAudioEvents property was retrieved.
+                    if (audioEvents) {
+                        DBGLOG("afg", "IOAudioEvents found on HDEF");
+                        
+                        // Retrieve the Devices property.
+                        auto system = OSDynamicCast(OSDictionary, audioEvents->getObject("System"));
+                        
+                        // Check if the System property was retrieved.
+                        if (system) {
+                            DBGLOG("afg", "System event configuration found");
+                            
+                            // Retrieve the event type.
+                            auto wakeEvent = OSDynamicCast(OSArray, system->getObject("Wake"));
+                            executeAudioEvent(that, wakeEvent);
+                        }
+                    }
+                }
+                
+                DeviceInfo::deleter(deviceInfo);
+            }
+        }
+    }
+
+    return ret;
+}
+
 int HDAWAKE::wrapPerformFormatChange(AppleHDAEngineOutput *that, IOAudioStream *stream, const IOAudioStreamFormat *format, const IOAudioSampleRate *samplerate) {
     int ret = FunctionCast(wrapPerformFormatChange, callbackHDAWAKE->orgPerformFormatChange)(that, stream, format, samplerate);
     
@@ -286,99 +434,13 @@ void HDAWAKE::wrapLogTags(AppleHDADriver *that, uint statelessTag, uint stateful
                         // Check if a supported device/event was detected.
                         if (statelessTagName && statefulTagName) {
                         
-                        // Retrieve the device type.
-                        auto deviceType = OSDynamicCast(OSDictionary, devices->getObject(statelessTagName));
+                            // Retrieve the device type.
+                            auto deviceType = OSDynamicCast(OSDictionary, devices->getObject(statelessTagName));
                             if (deviceType) {
                                 
                                 // Retrieve the event type.
                                 auto deviceEvent = OSDynamicCast(OSArray, deviceType->getObject(statefulTagName));
-                                if (deviceEvent) {
-                                    
-                                    // Iterate through all verb commands assigned to the audio event.
-                                    for (unsigned int i = 0; i < deviceEvent->getCount(); i++) {
-                                        
-                                        // Retrieve pointer to the current verb command.
-                                        auto event = OSDynamicCast(OSDictionary,deviceEvent->getObject(i));
-                                        if (event) {
-                                            
-                                            // Retrieve Command and Delay Information
-                                            auto command = OSDynamicCast(OSData, event->getObject("Command"));
-                                            auto delay = OSDynamicCast(OSNumber, event->getObject("Delay"));
-                                            
-                                            // Run the delay in milliseconds.
-                                            if (delay) {
-                                                auto delayMs = delay->unsigned32BitValue();
-                                                delayMs = min(delayMs, 1000U);
-                                                IODelay(delayMs * 1000);
-                                            }
-                                            
-                                            // Execute the verb command.
-                                            if (command && command->getLength() == 4) {
-                                                
-                                                // Retrieve the raw command data as an array of individual bytes.
-                                                const auto bytes = static_cast<const uint8_t *>(command->getBytesNoCopy());
-                                                
-                                                // Combine the four command bytes into a single 32-bit HDA command (big-endian).
-                                                // Cast to 32-bit to accommodate bit shifting.
-                                                // HDA command format:
-                                                // | Reserved (5 bits) | NID (7 bits) | Verb (12 bits) | Parameter (8 bits) |
-                                                if (bytes) {
-                                                    uint32_t verbCommand =
-                                                    (static_cast<uint32_t>(bytes[0]) << 24) |
-                                                    (static_cast<uint32_t>(bytes[1]) << 16) |
-                                                    (static_cast<uint32_t>(bytes[2]) << 8) |
-                                                    static_cast<uint32_t>(bytes[3]);
-                                                    
-                                                    // Extract command data into args for the execute verb function.
-                                                    uint16_t nid = (verbCommand >> 20) & 0x7F;
-                                                    uint16_t verb = (verbCommand >> 8) & 0xFFF;
-                                                    uint16_t param = verbCommand & 0xFF;
-                                                    
-                                                    // Check that the execute verb function pointer and AppleHDADriver pointer are active.
-                                                    if (callbackHDAWAKE->orgExecuteVerb && that) {
-                                                        
-                                                        // Cast the AppleHDADriver pointer into an IORegistry pointer.
-                                                        IORegistryEntry *IOHDACodecDevice = reinterpret_cast<IORegistryEntry *>(that);
-                                                        
-                                                        // Walk up the IORegistry hierarchy to retrieve the IOHDACodecDevice pointer.
-                                                        for (int i = 0; i < 4; i++) {
-                                                            
-                                                            // Defensive check for null to prevent a kernel panic.
-                                                            if (!IOHDACodecDevice)
-                                                                break;
-                                                            
-                                                            // Retrieve the next parent IORegistry pointer.
-                                                            IOHDACodecDevice = IOHDACodecDevice->getParentEntry(gIOServicePlane);
-                                                        }
-                                                        
-                                                        // Defensive check to ensure the above for loop completed successfully.
-                                                        if (IOHDACodecDevice) {
-                                                            
-                                                            // Retrieve the vendor ID device property of IOHDACodecDevice
-                                                            // to ensure that we acquired the correct IORegistry pointer.
-                                                            auto vendorID = OSDynamicCast(OSNumber, IOHDACodecDevice->getProperty("IOHDACodecVendorID"));
-                                                            
-                                                            // Check that the vendor ID property was retrieved successfully.
-                                                            if (vendorID) {
-                                                                uint16_t codecVendor = vendorID->unsigned32BitValue() >> 16;
-                                                                
-                                                                // Block events from GPU audio codecs.
-                                                                if (codecVendor != 0x8086 &&  // Intel
-                                                                    codecVendor != 0x1002 &&  // AMD
-                                                                    codecVendor != 0x10DE) {  // NVIDIA
-                                                                    
-                                                                    // Execute the verb command.
-                                                                    unsigned int output = 0;
-                                                                    callbackHDAWAKE->orgExecuteVerb(IOHDACodecDevice, nid, verb, param, &output, true);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                executeAudioEvent(that, deviceEvent);
                             }
                         }
                     }
@@ -395,6 +457,129 @@ void HDAWAKE::wrapLogTags(AppleHDADriver *that, uint statelessTag, uint stateful
         DeviceInfo::deleter(deviceInfo);
     }
     
+}
+
+int HDAWAKE::wrapStartAction(AppleHDADriver *that) {
+    // Retrieve information about the built-in audio controller.
+    auto deviceInfo = DeviceInfo::create();
+
+    if (deviceInfo) {
+        auto hdef = deviceInfo->audioBuiltinAnalog;
+        
+        if (hdef) {
+            OSObject *layoutObject = hdef->copyProperty("Layout");
+            OSObject *platformObject = hdef->copyProperty("Platform");
+            auto layout = OSDynamicCast(OSDictionary, layoutObject);
+            auto platform = OSDynamicCast(OSDictionary, platformObject);
+
+            if (layout && platform && that) {
+                // Retrieve the pointer used to retrieve
+                // the layoutID file.
+                auto base = reinterpret_cast<uint8_t *>(that);
+                auto layoutID = reinterpret_cast<uint32_t *>(base + 0x110);
+                
+                // Save the original layout ID for restoration in wrapCompleteStart().
+                callbackHDAWAKE->orgLayoutID = *layoutID;
+                
+                // Substitute layoutID 7 to trick macOS into loading
+                // an existing file that we'll eventually overwrite.
+                *layoutID = 7;
+                callbackHDAWAKE->layoutIDSubstituted = true;
+            }
+            
+            if (layoutObject)
+                layoutObject->release();
+
+            if (platformObject)
+                platformObject->release();
+        }
+        
+        DeviceInfo::deleter(deviceInfo);
+    }
+    
+    return FunctionCast(wrapStartAction, callbackHDAWAKE->orgStartAction)(that);
+}
+
+uint HDAWAKE::wrapCompleteStart(AppleHDADriver *that) {
+    // Restore the original layout ID before AppleHDA publishes it.
+    if (that && callbackHDAWAKE->layoutIDSubstituted) {
+        auto base = reinterpret_cast<uint8_t *>(that);
+        auto layoutID = reinterpret_cast<uint32_t *>(base + 0x110);
+
+        *layoutID = callbackHDAWAKE->orgLayoutID;
+        callbackHDAWAKE->layoutIDSubstituted = false;
+    }
+    
+    // Retrieve information about the built-in audio controller.
+    auto deviceInfo = DeviceInfo::create();
+
+    if (deviceInfo) {
+        auto hdef = deviceInfo->audioBuiltinAnalog;
+
+        if (hdef) {
+            // Retrieve Layout and Platform dictionaries from HDEF.
+            // copyProperty() returns an owned reference to the existing object;
+            // it does not duplicate the dictionary itself.
+            OSObject *layoutObject = hdef->copyProperty("Layout");
+            OSObject *platformObject = hdef->copyProperty("Platform");
+            
+            // Verify that both properties contain OSDictionary objects.
+            auto layout = OSDynamicCast(OSDictionary, layoutObject);
+            auto platform = OSDynamicCast(OSDictionary, platformObject);
+
+            if (layout && platform && that) {
+                // Treat the AppleHDADriver instance as raw byte-addressable memory.
+                auto base = reinterpret_cast<uint8_t *>(that);
+                
+                // Locate AppleHDA's internal Layout and Platform dictionary pointer slots.
+                // These offsets were identified by reverse-engineering AppleHDADriver's
+                // Layout and Platform loading handlers and completeStart().
+                auto layoutSlot = reinterpret_cast<OSDictionary **>(base + 0xE8);
+                auto platformSlot = reinterpret_cast<OSDictionary **>(base + 0xF0);
+                
+                // Save the original dictionary pointers before replacing them.
+                auto oldLayout = *layoutSlot;
+                auto oldPlatform = *platformSlot;
+                
+                // Replace AppleHDA's dictionary pointers with the dictionaries retrieved from HDEF.
+                // Transfer ownership of the references acquired by copyProperty() to AppleHDA.
+                // AppleHDA will release these references during completeStart() cleanup.
+                *layoutSlot = layout;
+                *platformSlot = platform;
+                
+                // Release the original dictionaries that AppleHDA previously owned.
+                if (oldLayout) {
+                    oldLayout->release();
+                }
+
+                if (oldPlatform) {
+                    oldPlatform->release();
+                }
+
+                DBGLOG("hdawake", "replaced AppleHDA Layout and Platform dictionaries");
+            } else {
+                // Replacement failed, so we must release the references acquired
+                // by copyProperty() because ownership was never transferred.
+                if (layoutObject) {
+                    layoutObject->release();
+                }
+
+                if (platformObject) {
+                    platformObject->release();
+                }
+
+                SYSLOG("hdawake", "failed to retrieve Layout or Platform dictionaries");
+            }
+        } else {
+            SYSLOG("hdawake", "analog controller not found");
+        }
+        
+        // Clean up the DeviceInfo instance.
+        DeviceInfo::deleter(deviceInfo);
+    }
+    
+    // Continue execution using Apple's original completeStart() implementation.
+    return FunctionCast(wrapCompleteStart, callbackHDAWAKE->orgCompleteStart)(that);
 }
 
 void HDAWAKE::processIOHDAFamily(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
@@ -430,7 +615,11 @@ void HDAWAKE::processAppleHDA(KernelPatcher &patcher, size_t index, mach_vm_addr
             KernelPatcher::RouteRequest requests[] {
                 KernelPatcher::RouteRequest("__ZN12AppleHDANode13setPowerStateEjb", wrapSetPowerState, orgSetPowerState),
                 KernelPatcher::RouteRequest(symPerformFormatChange, wrapPerformFormatChange, orgPerformFormatChange),
-                KernelPatcher::RouteRequest("__ZN14AppleHDADriver7logTagsEjj", wrapLogTags, orgLogTags)
+                KernelPatcher::RouteRequest("__ZN14AppleHDADriver7logTagsEjj", wrapLogTags, orgLogTags),
+                KernelPatcher::RouteRequest("__ZN14AppleHDADriver11startActionEv", wrapStartAction, orgStartAction),
+                KernelPatcher::RouteRequest("__ZN14AppleHDADriver13completeStartEv", wrapCompleteStart, orgCompleteStart),
+                KernelPatcher::RouteRequest("__ZN14AppleHDADriver26protectedPowerChangeActionE24_IOAudioDevicePowerState",
+                                            wrapProtectedPowerChangeAction, orgProtectedPowerChangeAction)
             };
             patcher.routeMultiple(index, requests, address, size);
             
