@@ -11,13 +11,26 @@
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.1.0</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.0</string>
+	<string>1.1.0</string>
 	<key>IOKitPersonalities</key>
 	<dict>
+		<key>HDA Hardware Config Resource</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>com.apple.driver.AppleHDAHardwareConfigDriver</string>
+			<key>HDAConfigDefault</key>
+			<array/>
+			<key>IOClass</key>
+			<string>AppleHDAHardwareConfigDriver</string>
+			<key>IOMatchCategory</key>
+			<string>AppleHDAHardwareConfigDriver</string>
+			<key>IOProviderClass</key>
+			<string>AppleHDAHardwareConfigDriverLoader</string>
+		</dict>
 		<key>Analog Audio Codec</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
@@ -32,8 +45,19 @@
 			<string>IOPCIDevice</string>
 			<key>IOProviderMergeProperties</key>
 			<dict>
+				<key>Layout</key>
+				<dict/>
+				<key>Platform</key>
+				<dict/>
+				<key>Patches</key>
+				<array/>
 				<key>IOAudioEvents</key>
 				<dict>
+					<key>System</key>
+					<dict>
+						<key>Wake</key>
+						<array/>
+					</dict>
 					<key>Devices</key>
 					<dict>
 						<key>LineOut</key>
