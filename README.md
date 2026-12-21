@@ -1,16 +1,18 @@
 AudioFixup
 ===================
 
-A Lilu plugin for macOS that fixes various audio-related issues.
+A Lilu plugin for macOS that extends Apple's audio drivers to support non-Apple audio codecs.
 
 ### Features
-- Configure HDMI and DisplayPort audio codec information.
+- Inject audio layout and platform configurations.
+- Apply configurable binary patches to Apple audio kexts.
 - Delay and defer D0 power state transitions for the AFG node.
+- Execute configurable HDA verb sequences in response to audio device events and system events.
+- Configure HDMI and DisplayPort audio codec information.
 - Delay display change handling to give GPU audio codecs time to initialize.
-- Execute configurable HDA verb sequences in response to audio device insertion and removal events.
 
 ### Compatibility
-Designed for macOS Catalina (10.15) through macOS Tahoe (26).
+Designed for macOS Big Sur (11) through macOS Tahoe (26).
 
 ### Installation
 
@@ -34,7 +36,7 @@ Example OpenCore entry:
     <key>MaxKernel</key>
     <string>25.99.99</string>
     <key>MinKernel</key>
-    <string>19.0.0</string>
+    <string>20.0.0</string>
     <key>PlistPath</key>
     <string>Contents/Info.plist</string>
 </dict>
@@ -96,14 +98,39 @@ Example OpenCore entry:
     <key>MaxKernel</key>
     <string>25.99.99</string>
     <key>MinKernel</key>
-    <string>19.0.0</string>
+    <string>20.0.0</string>
     <key>PlistPath</key>
     <string>Contents/Info.plist</string>
 </dict>
 ```
 
+### Layout and Platform Injection
+AudioFixup supports injecting audio layout and platform configurations through the `Layout` and `Platform` IORegistry properties. The contents of these dictionaries use the same structure as the corresponding `layout#.xml.zlib` and `Platforms.xml.zlib` resources found in AppleHDA.
+
+### Binary Patching
+AudioFixup supports configurable binary patching of the following kexts:
+
+- `AppleHDA`
+- `AppleHDAPlatformDriver`
+- `AppleHDAController`
+- `AppleGFXHDA`
+- `IOHDAFamily`
+
+Patches are configured through the `Patches` array in the built-in analog audio controller's IORegistry properties. Each entry defines a binary find-and-replace operation and its optional kernel version constraints.
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `Name` | String | Target kext name |
+| `Find` | Data | Byte sequence to locate |
+| `Replace` | Data | Replacement byte sequence |
+| `Count` | Integer | Number of occurrences to patch |
+| `MinKernel` | Integer | Optional minimum kernel version |
+| `MaxKernel` | Integer | Optional maximum kernel version |
+
+`Find` and `Replace` must contain byte sequences of equal length. Kernel version constraints allow patches to be applied only within the specified range.
+
 ### IOAudioEvents
-AudioFixup supports configurable HDA verb execution in response to audio device insertion and removal events. Events are configured through the `IOAudioEvents` property dictionary provided by `AudioFixupFriend`.
+AudioFixup supports configurable HDA verb execution in response to audio device events and system events. Events are configured through the `IOAudioEvents` property dictionary provided by `AudioFixupFriend`.
 
 #### Supported Devices
 The `Devices` dictionary defines the audio devices and their corresponding insertion and removal event configurations.
@@ -121,13 +148,20 @@ The `Devices` dictionary defines the audio devices and their corresponding inser
 | `ExternalMic`  | Dictionary | External microphone           |
 | `ExternalMic2` | Dictionary | Secondary external microphone |
 
-#### Supported Events
+#### Supported Device Events
 Each device can define separate event arrays for insertion and removal, allowing different command sequences to execute depending on the device's connection state.
 
 | Event       | Type  | Description                          |
 | ----------- | ----- | ------------------------------------ |
 | `Inserted`  | Array | Executed when the device is inserted |
 | `Extracted` | Array | Executed when the device is removed  |
+
+#### Supported System Events
+The `System` dictionary defines event sequences triggered by system-level events.
+
+| Event  | Type  | Description                               |
+| ------ | ----- | ----------------------------------------- |
+| `Wake` | Array | Executed when the system wakes from sleep |
 
 #### Event Properties
 Each event is configured as an array of dictionaries, with each dictionary defining an individual command and its optional properties.
