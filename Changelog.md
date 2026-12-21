@@ -1,6 +1,12 @@
 AudioFixup Changelog
 =============================
 
+#### v1.4.0
+- Added audio layout and platform injection through `Layout` and `Platform` device properties.
+- Added configurable binary patching for Apple audio kexts through `Patches` device property.
+- Added support for executing HDA verb sequences during system wake.
+- Updated supported macOS versions to Big Sur (11) through Tahoe (26).
+
 #### v1.3.0
 - Added `AudioFixupFriend`, an optional companion codeless kext that provides hardware-specific event configuration to AudioFixup.
 - Added `IOAudioEvents` documentation for configuring HDA verb command sequences in response to audio device events.
