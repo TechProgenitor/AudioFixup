@@ -107,6 +107,88 @@ Example OpenCore entry:
 ### Layout and Platform Injection
 AudioFixup supports injecting audio layout and platform configurations through the `Layout` and `Platform` IORegistry properties. The contents of these dictionaries use the same structure as the corresponding `layout#.xml.zlib` and `Platforms.xml.zlib` resources found in AppleHDA.
 
+### Codec and Controller ID Spoofing
+
+AudioFixup supports configurable codec and audio controller ID spoofing through IORegistry properties. This allows AppleHDA to recognize hardware using an alternate ID without requiring users to create custom binary patches.
+
+#### Codec ID Spoofing
+
+The `IOHDACodecSpoofedID` property allows you to override the codec ID passed to Apple's HDA function-group and widget factories.
+
+The property must be injected into the corresponding `IOHDACodecDevice` through an IOKit personality.
+
+**Example: Spoof Realtek ALC215 as ALC262**
+
+```xml
+<key>Spoof ALC215 as ALC262</key>
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>com.apple.driver.AppleUSBHostMergeProperties</string>
+    <key>IOClass</key>
+    <string>AppleUSBHostMergeProperties</string>
+    <key>IOProbeScore</key>
+    <integer>5000</integer>
+    <key>IOPropertyMatch</key>
+    <dict>
+        <key>IOHDACodecVendorID</key>
+        <integer>283902485</integer>
+    </dict>
+    <key>IOProviderClass</key>
+    <string>IOHDACodecDevice</string>
+    <key>IOProviderMergeProperties</key>
+    <dict>
+        <key>IOHDACodecSpoofedID</key>
+        <integer>283902562</integer>
+    </dict>
+</dict>
+```
+
+The codec spoofing property uses a 32-bit integer containing the vendor ID in the upper 16 bits and the device ID in the lower 16 bits.
+
+For example, `0x10EC0215` represents Realtek vendor ID `0x10EC` and device ID `0x0215`.
+
+#### Controller ID Spoofing
+
+The `IOHDAControllerSpoofedID` property allows you to override the HDA controller ID read by AppleHDAController.
+
+The property must be injected into the HDEF device through an IOKit personality.
+
+**Example: Spoof Intel controller device ID 06C8 as A170**
+
+```xml
+<key>Spoof 06C8 as A170</key>
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>com.apple.driver.AppleUSBHostMergeProperties</string>
+    <key>IOClass</key>
+    <string>AppleUSBHostMergeProperties</string>
+    <key>IOProbeScore</key>
+    <integer>5000</integer>
+    <key>IONameMatch</key>
+    <string>HDEF</string>
+    <key>IOPropertyMatch</key>
+    <dict>
+        <key>vendor-id</key>
+        <data>hoAAAA==</data>
+        <key>device-id</key>
+        <data>yAYAAA==</data>
+    </dict>
+    <key>IOProviderClass</key>
+    <string>IOPCIDevice</string>
+    <key>IOProviderMergeProperties</key>
+    <dict>
+        <key>IOHDAControllerSpoofedID</key>
+        <integer>2156306800</integer>
+    </dict>
+</dict>
+```
+
+The controller spoofing property uses a 32-bit integer containing the vendor ID in the upper 16 bits and the device ID in the lower 16 bits.
+
+For example, `0x8086A170` represents Intel vendor ID `0x8086` and device ID `0xA170`.
+
+**Note:** AudioFixup currently uses the lower 16 bits to override the controller device ID. The vendor ID remains unchanged.
+
 ### Binary Patching
 AudioFixup supports configurable binary patching of the following kexts:
 
