@@ -11,13 +11,59 @@
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.0</string>
+	<string>1.2.0</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
-	<string>1.1.0</string>
+	<string>1.2.0</string>
 	<key>IOKitPersonalities</key>
 	<dict>
+		<key>Spoof 06C8 as A170</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>com.apple.driver.AppleUSBHostMergeProperties</string>
+			<key>IOClass</key>
+			<string>AppleUSBHostMergeProperties</string>
+			<key>IOProbeScore</key>
+			<integer>5000</integer>
+			<key>IONameMatch</key>
+			<string>HDEF</string>
+			<key>IOPropertyMatch</key>
+			<dict>
+				<key>vendor-id</key>
+				<data>hoAAAA==</data>
+				<key>device-id</key>
+				<data>yAYAAA==</data>
+			</dict>
+			<key>IOProviderClass</key>
+			<string>IOPCIDevice</string>
+			<key>IOProviderMergeProperties</key>
+			<dict>
+				<key>IOHDAControllerSpoofedID</key>
+				<integer>2156306800</integer>
+			</dict>
+		</dict>
+		<key>Spoof ALC215 as ALC262</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>com.apple.driver.AppleUSBHostMergeProperties</string>
+			<key>IOClass</key>
+			<string>AppleUSBHostMergeProperties</string>
+			<key>IOProbeScore</key>
+			<integer>5000</integer>
+			<key>IOPropertyMatch</key>
+			<dict>
+				<key>IOHDACodecVendorID</key>
+				<integer>283902485</integer>
+			</dict>
+			<key>IOProviderClass</key>
+			<string>IOHDACodecDevice</string>
+			<key>IOProviderMergeProperties</key>
+			<dict>
+				<key>IOHDACodecSpoofedID</key>
+				<integer>283902562</integer>
+			</dict>
+		</dict>
 		<key>HDA Hardware Config Resource</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
@@ -487,16 +533,6 @@
 						<key>Count</key>
 						<integer>1</integer>
 						<key>Find</key>
-						<data>DgAAvgIAAABIid8=</data>
-						<key>Name</key>
-						<string>AppleHDAController</string>
-						<key>Replace</key>
-						<data>DgAAuHChAADrBpA=</data>
-					</dict>
-					<dict>
-						<key>Count</key>
-						<integer>1</integer>
-						<key>Find</key>
 						<data>xgYASIu/aAE=</data>
 						<key>Name</key>
 						<string>AppleHDA</string>
@@ -512,26 +548,6 @@
 						<string>AppleHDA</string>
 						<key>Replace</key>
 						<data>QcaGQwEAAAE=</data>
-					</dict>
-					<dict>
-						<key>Count</key>
-						<integer>2</integer>
-						<key>Find</key>
-						<data>YQLsEA==</data>
-						<key>Name</key>
-						<string>AppleHDA</string>
-						<key>Replace</key>
-						<data>AALsEA==</data>
-					</dict>
-					<dict>
-						<key>Count</key>
-						<integer>2</integer>
-						<key>Find</key>
-						<data>YgLsEA==</data>
-						<key>Name</key>
-						<string>AppleHDA</string>
-						<key>Replace</key>
-						<data>FQLsEA==</data>
 					</dict>
 				</array>
 				<key>IOAudioEvents</key>
@@ -1291,16 +1307,6 @@
 						<key>Count</key>
 						<integer>1</integer>
 						<key>Find</key>
-						<data>DgAAvgIAAABIid8=</data>
-						<key>Name</key>
-						<string>AppleHDAController</string>
-						<key>Replace</key>
-						<data>DgAAuHChAADrBpA=</data>
-					</dict>
-					<dict>
-						<key>Count</key>
-						<integer>1</integer>
-						<key>Find</key>
 						<data>xgYASIu/aAE=</data>
 						<key>Name</key>
 						<string>AppleHDA</string>
@@ -1316,26 +1322,6 @@
 						<string>AppleHDA</string>
 						<key>Replace</key>
 						<data>QcaGQwEAAAE=</data>
-					</dict>
-					<dict>
-						<key>Count</key>
-						<integer>2</integer>
-						<key>Find</key>
-						<data>YQLsEA==</data>
-						<key>Name</key>
-						<string>AppleHDA</string>
-						<key>Replace</key>
-						<data>AALsEA==</data>
-					</dict>
-					<dict>
-						<key>Count</key>
-						<integer>2</integer>
-						<key>Find</key>
-						<data>YgLsEA==</data>
-						<key>Name</key>
-						<string>AppleHDA</string>
-						<key>Replace</key>
-						<data>FQLsEA==</data>
 					</dict>
 				</array>
 				<key>IOAudioEvents</key>
