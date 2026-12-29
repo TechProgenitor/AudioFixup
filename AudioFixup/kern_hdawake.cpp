@@ -15,6 +15,10 @@ static const char *applehdaId {
     "com.apple.driver.AppleHDA"
 };
 
+static const char *applehdacontrollerId {
+    "com.apple.driver.AppleHDAController"
+};
+
 static const char *iohdafamilyId {
     "com.apple.iokit.IOHDAFamily"
 };
@@ -23,11 +27,16 @@ static const char *applehdaPath[] {
     "/System/Library/Extensions/AppleHDA.kext/Contents/MacOS/AppleHDA"
 };
 
+static const char *applehdacontrollerPath[] {
+    "/System/Library/Extensions/AppleHDA.kext/Contents/PlugIns/AppleHDAController.kext/Contents/MacOS/AppleHDAController"
+};
+
 static const char *iohdafamilyPath[] {
     "/System/Library/Extensions/AppleHDA.kext/Contents/PlugIns/IOHDAFamily.kext/Contents/MacOS/IOHDAFamily"
 };
 
 static KernelPatcher::KextInfo applehdakext { applehdaId, applehdaPath, 1, {true, true}, {}, KernelPatcher::KextInfo::Unloaded };
+static KernelPatcher::KextInfo applehdacontrollerkext { applehdacontrollerId, applehdacontrollerPath, 1, {true, true}, {}, KernelPatcher::KextInfo::Unloaded };
 static KernelPatcher::KextInfo iohdafamilykext { iohdafamilyId, iohdafamilyPath, 1, {true, true}, {}, KernelPatcher::KextInfo::Unloaded };
 
 HDAWAKE *HDAWAKE::callbackHDAWAKE;
@@ -52,6 +61,16 @@ bool HDAWAKE::init() {
     error = lilu.onKextLoad(&applehdakext, 1,
         [](void *user, KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
             static_cast<HDAWAKE *>(user)->processAppleHDA(patcher, index, address, size);
+        }, this);
+
+    if (error != LiluAPI::Error::NoError) {
+        SYSLOG("hdawake", "failed to register onPatcherLoad method %d", error);
+        return false;
+    }
+    
+    error = lilu.onKextLoad(&applehdacontrollerkext, 1,
+        [](void *user, KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
+            static_cast<HDAWAKE *>(user)->processAppleHDAController(patcher, index, address, size);
         }, this);
 
     if (error != LiluAPI::Error::NoError) {
@@ -582,6 +601,63 @@ uint HDAWAKE::wrapCompleteStart(AppleHDADriver *that) {
     return FunctionCast(wrapCompleteStart, callbackHDAWAKE->orgCompleteStart)(that);
 }
 
+const OSNumber* HDAWAKE::retrieveSpoofedCodecID(IORegistryEntry* IOHDACodecDevice) {
+    
+    // Walk up the IORegistry hierarchy to retrieve the IOHDACodecDevice pointer.
+    for (int i = 0; i < 3; i++) {
+
+        // Defensive check for null to prevent a kernel panic.
+        if (!IOHDACodecDevice)
+            break;
+            
+        // Retrieve the next parent IORegistry pointer.
+        IOHDACodecDevice = IOHDACodecDevice->getParentEntry(gIOServicePlane);
+    }
+        
+    if (IOHDACodecDevice)
+        return OSDynamicCast(OSNumber, IOHDACodecDevice->getProperty("IOHDACodecSpoofedID"));
+    
+    return nullptr;
+}
+
+void* HDAWAKE::wrapCreateAppleHDAWidget(void* codecID) {
+    if (codecID) {
+        // Retrieve the owning AppleHDACodecGeneric instance.
+        IORegistryEntry* AppleHDACodecGeneric = *reinterpret_cast<IORegistryEntry**>(reinterpret_cast<uint8_t*>(codecID) - 0xC8);
+        if (AppleHDACodecGeneric) {
+            const OSNumber *spoofedCodecID = retrieveSpoofedCodecID(AppleHDACodecGeneric);
+            if (spoofedCodecID) {
+                uint32_t* currentCodecID = reinterpret_cast<uint32_t*>(codecID);
+                uint32_t originalCodecID = *currentCodecID;
+                *currentCodecID = spoofedCodecID->unsigned32BitValue();
+                auto* widget = FunctionCast(wrapCreateAppleHDAWidget, callbackHDAWAKE->orgCreateAppleHDAWidget)(codecID);
+                *currentCodecID = originalCodecID;
+                return widget;
+            }
+        }
+    }
+    return FunctionCast(wrapCreateAppleHDAWidget, callbackHDAWAKE->orgCreateAppleHDAWidget)(codecID);
+}
+
+void* HDAWAKE::wrapCreateAppleHDAFunctionGroup(void* codecID) {
+    if (codecID) {
+        // Retrieve the owning AppleHDACodecGeneric instance.
+        IORegistryEntry* AppleHDACodecGeneric = reinterpret_cast<IORegistryEntry*>(reinterpret_cast<uint8_t*>(codecID) - 0xE4);
+        if (AppleHDACodecGeneric) {
+            const OSNumber *spoofedCodecID = retrieveSpoofedCodecID(AppleHDACodecGeneric);
+            if (spoofedCodecID) {
+                uint32_t* currentCodecID = reinterpret_cast<uint32_t*>(codecID);
+                uint32_t originalCodecID = *currentCodecID;
+                *currentCodecID = spoofedCodecID->unsigned32BitValue();
+                auto* functiongroup = FunctionCast(wrapCreateAppleHDAFunctionGroup, callbackHDAWAKE->orgCreateAppleHDAFunctionGroup)(codecID);
+                *currentCodecID = originalCodecID;
+                return functiongroup;
+            }
+        }
+    }
+    return FunctionCast(wrapCreateAppleHDAFunctionGroup, callbackHDAWAKE->orgCreateAppleHDAFunctionGroup)(codecID);
+}
+
 void HDAWAKE::processIOHDAFamily(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
     if (progressIOHDAFamilyState != ProcessingIOHDAFamilyState::EverythingDone) {
         if (iohdafamilykext.loadIndex == index) {
@@ -602,6 +678,60 @@ void HDAWAKE::processIOHDAFamily(KernelPatcher &patcher, size_t index, mach_vm_a
     }
 }
 
+void HDAWAKE::processAppleHDAController(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
+    if (progressAppleHDAControllerState != ProcessingAppleHDAControllerState::EverythingDone) {
+        if (applehdacontrollerkext.loadIndex == index) {
+            DBGLOG("hdawake", "found %s", applehdacontrollerkext.id);
+            
+            // Retrieve information about the built-in audio controller.
+            auto deviceInfo = DeviceInfo::create();
+            
+            if (deviceInfo) {
+                
+                // Retrieve HDEF device properties for AFG configuration.
+                auto hdef = deviceInfo->audioBuiltinAnalog;
+                
+                if (hdef) {
+                    OSNumber *spoofedControllerID = OSDynamicCast(OSNumber, hdef->getProperty("IOHDAControllerSpoofedID"));
+                    if (spoofedControllerID) {
+                        uint32_t spoofedID = spoofedControllerID->unsigned32BitValue();
+                        uint16_t deviceID = spoofedID & 0xFFFF;
+                        uint8_t findDeviceID[] {0x0E, 0x00, 0x00, 0xBE, 0x02, 0x00, 0x00, 0x00, 0x48, 0x89, 0xDF};
+                        uint8_t replDeviceID[] {
+                            0x0E, 0x00, 0x00, 0xB8,
+                            static_cast<uint8_t>(deviceID),
+                            static_cast<uint8_t>(deviceID >> 8),
+                            0x00, 0x00, 0xEB, 0x06, 0x90
+                        };
+                        
+                        KernelPatcher::LookupPatch BypassControllerRead[] {
+                            {&applehdacontrollerkext, findDeviceID, replDeviceID, sizeof(findDeviceID), 1},
+                        };
+
+                        for (auto &c : BypassControllerRead) {
+                            patcher.applyLookupPatch(&c);
+                        }
+                        
+                        if (patcher.getError() == KernelPatcher::Error::NoError) {
+                            DBGLOG("hdawake", "AppleHDAController controller ID read patched");
+                            progressAppleHDAControllerState |= ProcessingAppleHDAControllerState::HDAPatched;
+                        } else {
+                            SYSLOG("hdawake", "failed to patch AppleHDAController controller ID read");
+                            patcher.clearError();
+                        }
+                        
+                    } else {
+                        DBGLOG("hdawake", "no controller ID spoofing configured");
+                        progressAppleHDAControllerState |= ProcessingAppleHDAControllerState::HDAPatched;
+                    }
+                }
+                // Clean up the DeviceInfo instance.
+                DeviceInfo::deleter(deviceInfo);
+            }
+        }
+    }
+}
+
 void HDAWAKE::processAppleHDA(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
     if (progressAppleHDAState != ProcessingAppleHDAState::EverythingDone) {
         if (applehdakext.loadIndex == index) {
@@ -618,8 +748,9 @@ void HDAWAKE::processAppleHDA(KernelPatcher &patcher, size_t index, mach_vm_addr
                 KernelPatcher::RouteRequest("__ZN14AppleHDADriver7logTagsEjj", wrapLogTags, orgLogTags),
                 KernelPatcher::RouteRequest("__ZN14AppleHDADriver11startActionEv", wrapStartAction, orgStartAction),
                 KernelPatcher::RouteRequest("__ZN14AppleHDADriver13completeStartEv", wrapCompleteStart, orgCompleteStart),
-                KernelPatcher::RouteRequest("__ZN14AppleHDADriver26protectedPowerChangeActionE24_IOAudioDevicePowerState",
-                                            wrapProtectedPowerChangeAction, orgProtectedPowerChangeAction)
+                KernelPatcher::RouteRequest("__ZN14AppleHDADriver26protectedPowerChangeActionE24_IOAudioDevicePowerState", wrapProtectedPowerChangeAction, orgProtectedPowerChangeAction),
+                KernelPatcher::RouteRequest("__ZN28AppleHDAFunctionGroupFactory27createAppleHDAFunctionGroupEP11DevIdStruct", wrapCreateAppleHDAFunctionGroup, orgCreateAppleHDAFunctionGroup),
+                KernelPatcher::RouteRequest("__ZN21AppleHDAWidgetFactory20createAppleHDAWidgetEP11DevIdStruct", wrapCreateAppleHDAWidget, orgCreateAppleHDAWidget)
             };
             patcher.routeMultiple(index, requests, address, size);
             

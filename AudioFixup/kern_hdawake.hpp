@@ -39,6 +39,9 @@ private:
     void processAppleHDA(KernelPatcher &patcher, size_t index,
                      mach_vm_address_t address, size_t size);
     
+    void processAppleHDAController(KernelPatcher &patcher, size_t index,
+                     mach_vm_address_t address, size_t size);
+    
     void processIOHDAFamily(KernelPatcher &patcher, size_t index,
                      mach_vm_address_t address, size_t size);
     
@@ -144,6 +147,12 @@ private:
      */
     t_ExecuteVerb orgExecuteVerb {};
     
+    static const OSNumber* retrieveSpoofedCodecID(IORegistryEntry* IOHDACodecDevice);
+    static void* wrapCreateAppleHDAFunctionGroup(void* codecID);
+    static void* wrapCreateAppleHDAWidget(void* codecID);
+    mach_vm_address_t orgCreateAppleHDAFunctionGroup {0};
+    mach_vm_address_t orgCreateAppleHDAWidget {0};
+    
     /**
      *  AppleHDADriver::startAction original method
      */
@@ -178,6 +187,14 @@ private:
         };
     };
     
+    struct ProcessingAppleHDAControllerState {
+        enum {
+            NothingReady = 0,
+            HDAPatched = 2,
+            EverythingDone = HDAPatched,
+        };
+    };
+    
     struct ProcessingAppleHDAState {
         enum {
             NothingReady = 0,
@@ -187,6 +204,7 @@ private:
     };
 
     int progressIOHDAFamilyState {ProcessingIOHDAFamilyState::NothingReady};
+    int progressAppleHDAControllerState {ProcessingAppleHDAControllerState::NothingReady};
     int progressAppleHDAState {ProcessingAppleHDAState::NothingReady};
 };
 
