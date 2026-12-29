@@ -1,6 +1,10 @@
 AudioFixup Changelog
 =============================
 
+#### v1.5.0
+- Added codec ID spoofing through the `IOHDACodecSpoofedID` device property.
+- Added controller ID spoofing through the `IOHDAControllerSpoofedID` device property.
+
 #### v1.4.0
 - Added audio layout and platform injection through `Layout` and `Platform` device properties.
 - Added configurable binary patching for Apple audio kexts through `Patches` device property.
