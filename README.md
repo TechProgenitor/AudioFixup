@@ -109,7 +109,7 @@ AudioFixup supports injecting audio layout and platform configurations through t
 
 ### Codec and Controller ID Spoofing
 
-AudioFixup supports configurable codec and audio controller ID spoofing through IORegistry properties. This allows AppleHDA to recognize hardware using an alternate ID without requiring users to create custom binary patches.
+AudioFixup supports configurable codec and controller ID spoofing through IORegistry properties. This allows AppleHDA to recognize hardware using an alternate ID without requiring users to create custom binary patches.
 
 #### Codec ID Spoofing
 
@@ -145,15 +145,15 @@ The property must be injected into the corresponding `IOHDACodecDevice` through 
 
 The codec spoofing property uses a 32-bit integer containing the vendor ID in the upper 16 bits and the device ID in the lower 16 bits.
 
-For example, `0x10EC0215` represents Realtek vendor ID `0x10EC` and device ID `0x0215`.
+For example, `0x10EC0262` represents Realtek vendor ID `0x10EC` and device ID `0x0262`.
 
 #### Controller ID Spoofing
 
-The `IOHDAControllerSpoofedID` property allows you to override the HDA controller ID read by AppleHDAController.
+The `IOHDAControllerSpoofedID` property allows you to override the controller ID read by AppleHDAController.
 
 The property must be injected into the HDEF device through an IOKit personality.
 
-**Example: Spoof Intel controller device ID 06C8 as A170**
+**Example: Spoof Intel 400 Series as 100 Series**
 
 ```xml
 <key>Spoof 06C8 as A170</key>
@@ -186,8 +186,6 @@ The property must be injected into the HDEF device through an IOKit personality.
 The controller spoofing property uses a 32-bit integer containing the vendor ID in the upper 16 bits and the device ID in the lower 16 bits.
 
 For example, `0x8086A170` represents Intel vendor ID `0x8086` and device ID `0xA170`.
-
-**Note:** AudioFixup currently uses the lower 16 bits to override the controller device ID. The vendor ID remains unchanged.
 
 ### Binary Patching
 AudioFixup supports configurable binary patching of the following kexts:
