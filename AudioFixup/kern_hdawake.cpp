@@ -695,39 +695,57 @@ void HDAWAKE::processAppleHDAController(KernelPatcher &patcher, size_t index, ma
                     OSNumber *spoofedControllerID = OSDynamicCast(OSNumber, hdef->getProperty("IOHDAControllerSpoofedID"));
                     if (spoofedControllerID) {
                         uint32_t spoofedID = spoofedControllerID->unsigned32BitValue();
-                        uint16_t deviceID = spoofedID & 0xFFFF;
-                        uint8_t findDeviceID[] {0x0E, 0x00, 0x00, 0xBE, 0x02, 0x00, 0x00, 0x00, 0x48, 0x89, 0xDF};
-                        uint8_t replDeviceID[] {
-                            0x0E, 0x00, 0x00, 0xB8,
-                            static_cast<uint8_t>(deviceID),
-                            static_cast<uint8_t>(deviceID >> 8),
-                            0x00, 0x00, 0xEB, 0x06, 0x90
-                        };
                         
-                        KernelPatcher::LookupPatch BypassControllerRead[] {
-                            {&applehdacontrollerkext, findDeviceID, replDeviceID, sizeof(findDeviceID), 1},
-                        };
-
-                        for (auto &c : BypassControllerRead) {
-                            patcher.applyLookupPatch(&c);
-                        }
+                        // Patch Vendor ID
+                        uint8_t VID[2] {static_cast<uint8_t>(spoofedID >> 24), static_cast<uint8_t>(spoofedID >> 16)};
+                        uint8_t findVID[] {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0E, 0x00, 0x00, 0xBE, 0x02, 0x00, 0x00, 0x00, 0x48, 0x89, 0xDF};
+                        uint8_t findVIDMask[] {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+                        uint8_t replVID[] {0xB8, VID[1], VID[0], 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+                        uint8_t replVIDMask[] {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
                         
-                        if (patcher.getError() == KernelPatcher::Error::NoError) {
-                            DBGLOG("hdawake", "AppleHDAController controller ID read patched");
-                            progressAppleHDAControllerState |= ProcessingAppleHDAControllerState::HDAPatched;
-                        } else {
-                            SYSLOG("hdawake", "failed to patch AppleHDAController controller ID read");
-                            patcher.clearError();
-                        }
+                        bool VendorIDPatched = KernelPatcher::findAndReplaceWithMask(
+                            reinterpret_cast<void *>(address), size,
+                            findVID, sizeof(findVID),
+                            findVIDMask, sizeof(findVIDMask),
+                            replVID, sizeof(replVID),
+                            replVIDMask, sizeof(replVIDMask),
+                            1, 0
+                        );
+                        
+                        if (VendorIDPatched)
+                            DBGLOG("hdawake", "AppleHDAController Vendor ID Patched");
+                        else
+                            SYSLOG("hdawake", "Failed To Patch AppleHDAController Vendor ID");
+                        
+                        // Patch Device ID
+                        uint8_t DID[2] {static_cast<uint8_t>(spoofedID >> 8), static_cast<uint8_t>(spoofedID)};
+                        uint8_t findDID[] {0x0E, 0x00, 0x00, 0xBE, 0x02, 0x00, 0x00, 0x00, 0x48, 0x89, 0xDF, 0x00, 0x00, 0x00, 0x00, 0x00};
+                        uint8_t findDIDMask[] {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00};
+                        uint8_t replDID[] {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xB8, DID[1], DID[0], 0x00, 0x00};
+                        uint8_t replDIDMask[] {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+                        
+                        bool DeviceIDPatched = KernelPatcher::findAndReplaceWithMask(
+                            reinterpret_cast<void *>(address), size,
+                            findDID, sizeof(findDID),
+                            findDIDMask, sizeof(findDIDMask),
+                            replDID, sizeof(replDID),
+                            replDIDMask, sizeof(replDIDMask),
+                            1, 0
+                        );
+                        
+                        if (DeviceIDPatched)
+                            DBGLOG("hdawake", "AppleHDAController Device ID Patched");
+                        else
+                            SYSLOG("hdawake", "Failed To Patch AppleHDAController Device ID");
                         
                     } else {
-                        DBGLOG("hdawake", "no controller ID spoofing configured");
-                        progressAppleHDAControllerState |= ProcessingAppleHDAControllerState::HDAPatched;
+                        DBGLOG("hdawake", "No Controller ID Spoofing Configured");
                     }
                 }
                 // Clean up the DeviceInfo instance.
                 DeviceInfo::deleter(deviceInfo);
             }
+            progressAppleHDAControllerState |= ProcessingAppleHDAControllerState::HDAPatched;
         }
     }
 }
