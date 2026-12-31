@@ -1,6 +1,9 @@
 AudioFixup Changelog
 =============================
 
+#### v1.5.1
+- Added vendor ID spoofing support to `IOHDAControllerSpoofedID` device property.
+
 #### v1.5.0
 - Added codec ID spoofing through the `IOHDACodecSpoofedID` device property.
 - Added controller ID spoofing through the `IOHDAControllerSpoofedID` device property.
