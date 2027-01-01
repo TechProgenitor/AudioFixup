@@ -39,6 +39,9 @@ private:
     void processAppleHDA(KernelPatcher &patcher, size_t index,
                      mach_vm_address_t address, size_t size);
     
+    void processAppleGFXHDA(KernelPatcher &patcher, size_t index,
+                     mach_vm_address_t address, size_t size);
+    
     void processAppleHDAController(KernelPatcher &patcher, size_t index,
                      mach_vm_address_t address, size_t size);
     
@@ -147,10 +150,15 @@ private:
      */
     t_ExecuteVerb orgExecuteVerb {};
     
-    static const OSNumber* retrieveSpoofedCodecID(IORegistryEntry* IOHDACodecDevice);
+    static const OSNumber* retrieveSpoofedGFXHDACodecID(IORegistryEntry* HDAU);
+    static const OSNumber* retrieveSpoofedHDACodecID(IORegistryEntry* IOHDACodecDevice);
+    static void* wrapCreateAppleGFXHDAFunctionGroup(void* codecID);
     static void* wrapCreateAppleHDAFunctionGroup(void* codecID);
+    static void* wrapCreateAppleGFXHDAWidget(void* codecID);
     static void* wrapCreateAppleHDAWidget(void* codecID);
+    mach_vm_address_t orgCreateAppleGFXHDAFunctionGroup {0};
     mach_vm_address_t orgCreateAppleHDAFunctionGroup {0};
+    mach_vm_address_t orgCreateAppleGFXHDAWidget {0};
     mach_vm_address_t orgCreateAppleHDAWidget {0};
     
     /**
@@ -195,6 +203,14 @@ private:
         };
     };
     
+    struct ProcessingAppleGFXHDAState {
+        enum {
+            NothingReady = 0,
+            HDAPatched = 2,
+            EverythingDone = HDAPatched,
+        };
+    };
+    
     struct ProcessingAppleHDAState {
         enum {
             NothingReady = 0,
@@ -205,6 +221,7 @@ private:
 
     int progressIOHDAFamilyState {ProcessingIOHDAFamilyState::NothingReady};
     int progressAppleHDAControllerState {ProcessingAppleHDAControllerState::NothingReady};
+    int progressAppleGFXHDAState {ProcessingAppleGFXHDAState::NothingReady};
     int progressAppleHDAState {ProcessingAppleHDAState::NothingReady};
 };
 

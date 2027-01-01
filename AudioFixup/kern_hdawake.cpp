@@ -15,6 +15,10 @@ static const char *applehdaId {
     "com.apple.driver.AppleHDA"
 };
 
+static const char *applegfxhdaId {
+    "com.apple.driver.AppleGFXHDA"
+};
+
 static const char *applehdacontrollerId {
     "com.apple.driver.AppleHDAController"
 };
@@ -27,6 +31,10 @@ static const char *applehdaPath[] {
     "/System/Library/Extensions/AppleHDA.kext/Contents/MacOS/AppleHDA"
 };
 
+static const char *applegfxhdaPath[] {
+    "/System/Library/Extensions/AppleGFXHDA.kext/Contents/MacOS/AppleGFXHDA"
+};
+
 static const char *applehdacontrollerPath[] {
     "/System/Library/Extensions/AppleHDA.kext/Contents/PlugIns/AppleHDAController.kext/Contents/MacOS/AppleHDAController"
 };
@@ -36,6 +44,7 @@ static const char *iohdafamilyPath[] {
 };
 
 static KernelPatcher::KextInfo applehdakext { applehdaId, applehdaPath, 1, {true, true}, {}, KernelPatcher::KextInfo::Unloaded };
+static KernelPatcher::KextInfo applegfxhdakext { applegfxhdaId, applegfxhdaPath, 1, {true, true}, {}, KernelPatcher::KextInfo::Unloaded };
 static KernelPatcher::KextInfo applehdacontrollerkext { applehdacontrollerId, applehdacontrollerPath, 1, {true, true}, {}, KernelPatcher::KextInfo::Unloaded };
 static KernelPatcher::KextInfo iohdafamilykext { iohdafamilyId, iohdafamilyPath, 1, {true, true}, {}, KernelPatcher::KextInfo::Unloaded };
 
@@ -61,6 +70,16 @@ bool HDAWAKE::init() {
     error = lilu.onKextLoad(&applehdakext, 1,
         [](void *user, KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
             static_cast<HDAWAKE *>(user)->processAppleHDA(patcher, index, address, size);
+        }, this);
+
+    if (error != LiluAPI::Error::NoError) {
+        SYSLOG("hdawake", "failed to register onPatcherLoad method %d", error);
+        return false;
+    }
+    
+    error = lilu.onKextLoad(&applegfxhdakext, 1,
+        [](void *user, KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
+            static_cast<HDAWAKE *>(user)->processAppleGFXHDA(patcher, index, address, size);
         }, this);
 
     if (error != LiluAPI::Error::NoError) {
@@ -601,7 +620,26 @@ uint HDAWAKE::wrapCompleteStart(AppleHDADriver *that) {
     return FunctionCast(wrapCompleteStart, callbackHDAWAKE->orgCompleteStart)(that);
 }
 
-const OSNumber* HDAWAKE::retrieveSpoofedCodecID(IORegistryEntry* IOHDACodecDevice) {
+const OSNumber* HDAWAKE::retrieveSpoofedGFXHDACodecID(IORegistryEntry* HDAU) {
+    
+    // Walk up the IORegistry hierarchy to retrieve the HDAU pointer.
+    for (int i = 0; i < 2; i++) {
+
+        // Defensive check for null to prevent a kernel panic.
+        if (!HDAU)
+            break;
+            
+        // Retrieve the next parent IORegistry pointer.
+        HDAU = HDAU->getParentEntry(gIOServicePlane);
+    }
+        
+    if (HDAU)
+        return OSDynamicCast(OSNumber, HDAU->getProperty("IOHDACodecSpoofedID"));
+    
+    return nullptr;
+}
+
+const OSNumber* HDAWAKE::retrieveSpoofedHDACodecID(IORegistryEntry* IOHDACodecDevice) {
     
     // Walk up the IORegistry hierarchy to retrieve the IOHDACodecDevice pointer.
     for (int i = 0; i < 3; i++) {
@@ -620,12 +658,31 @@ const OSNumber* HDAWAKE::retrieveSpoofedCodecID(IORegistryEntry* IOHDACodecDevic
     return nullptr;
 }
 
+void* HDAWAKE::wrapCreateAppleGFXHDAWidget(void* codecID) {
+    if (codecID) {
+        // Retrieve the owning AppleGFXHDADriver instance.
+        IORegistryEntry* AppleGFXHDADriver = *reinterpret_cast<IORegistryEntry**>(reinterpret_cast<uint8_t*>(codecID) - 0xB8);
+        if (AppleGFXHDADriver) {
+            const OSNumber *spoofedCodecID = retrieveSpoofedGFXHDACodecID(AppleGFXHDADriver);
+            if (spoofedCodecID) {
+                uint32_t* currentCodecID = reinterpret_cast<uint32_t*>(codecID);
+                uint32_t originalCodecID = *currentCodecID;
+                *currentCodecID = spoofedCodecID->unsigned32BitValue();
+                auto* widget = FunctionCast(wrapCreateAppleGFXHDAWidget, callbackHDAWAKE->orgCreateAppleGFXHDAWidget)(codecID);
+                *currentCodecID = originalCodecID;
+                return widget;
+            }
+        }
+    }
+    return FunctionCast(wrapCreateAppleGFXHDAWidget, callbackHDAWAKE->orgCreateAppleGFXHDAWidget)(codecID);
+}
+
 void* HDAWAKE::wrapCreateAppleHDAWidget(void* codecID) {
     if (codecID) {
         // Retrieve the owning AppleHDACodecGeneric instance.
         IORegistryEntry* AppleHDACodecGeneric = *reinterpret_cast<IORegistryEntry**>(reinterpret_cast<uint8_t*>(codecID) - 0xC8);
         if (AppleHDACodecGeneric) {
-            const OSNumber *spoofedCodecID = retrieveSpoofedCodecID(AppleHDACodecGeneric);
+            const OSNumber *spoofedCodecID = retrieveSpoofedHDACodecID(AppleHDACodecGeneric);
             if (spoofedCodecID) {
                 uint32_t* currentCodecID = reinterpret_cast<uint32_t*>(codecID);
                 uint32_t originalCodecID = *currentCodecID;
@@ -639,12 +696,31 @@ void* HDAWAKE::wrapCreateAppleHDAWidget(void* codecID) {
     return FunctionCast(wrapCreateAppleHDAWidget, callbackHDAWAKE->orgCreateAppleHDAWidget)(codecID);
 }
 
+void* HDAWAKE::wrapCreateAppleGFXHDAFunctionGroup(void* codecID) {
+    if (codecID) {
+        // Retrieve the owning AppleGFXHDADriver instance.
+        IORegistryEntry* AppleGFXHDADriver = reinterpret_cast<IORegistryEntry*>(reinterpret_cast<uint8_t*>(codecID) - 0x22C);
+        if (AppleGFXHDADriver) {
+            const OSNumber *spoofedCodecID = retrieveSpoofedGFXHDACodecID(AppleGFXHDADriver);
+            if (spoofedCodecID) {
+                uint32_t* currentCodecID = reinterpret_cast<uint32_t*>(codecID);
+                uint32_t originalCodecID = *currentCodecID;
+                *currentCodecID = spoofedCodecID->unsigned32BitValue();
+                auto* functiongroup = FunctionCast(wrapCreateAppleGFXHDAFunctionGroup, callbackHDAWAKE->orgCreateAppleGFXHDAFunctionGroup)(codecID);
+                *currentCodecID = originalCodecID;
+                return functiongroup;
+            }
+        }
+    }
+    return FunctionCast(wrapCreateAppleGFXHDAFunctionGroup, callbackHDAWAKE->orgCreateAppleGFXHDAFunctionGroup)(codecID);
+}
+
 void* HDAWAKE::wrapCreateAppleHDAFunctionGroup(void* codecID) {
     if (codecID) {
         // Retrieve the owning AppleHDACodecGeneric instance.
         IORegistryEntry* AppleHDACodecGeneric = reinterpret_cast<IORegistryEntry*>(reinterpret_cast<uint8_t*>(codecID) - 0xE4);
         if (AppleHDACodecGeneric) {
-            const OSNumber *spoofedCodecID = retrieveSpoofedCodecID(AppleHDACodecGeneric);
+            const OSNumber *spoofedCodecID = retrieveSpoofedHDACodecID(AppleHDACodecGeneric);
             if (spoofedCodecID) {
                 uint32_t* currentCodecID = reinterpret_cast<uint32_t*>(codecID);
                 uint32_t originalCodecID = *currentCodecID;
@@ -749,6 +825,30 @@ void HDAWAKE::processAppleHDAController(KernelPatcher &patcher, size_t index, ma
         }
     }
 }
+
+void HDAWAKE::processAppleGFXHDA(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
+    if (progressAppleGFXHDAState != ProcessingAppleGFXHDAState::EverythingDone) {
+        if (applegfxhdakext.loadIndex == index) {
+            DBGLOG("hdawake", "found %s", applegfxhdakext.id);
+            
+            KernelPatcher::RouteRequest requests[] {
+                KernelPatcher::RouteRequest("__ZN31AppleGFXHDAFunctionGroupFactory27createAppleHDAFunctionGroupEP11DevIdStruct", wrapCreateAppleGFXHDAFunctionGroup, orgCreateAppleGFXHDAFunctionGroup),
+                KernelPatcher::RouteRequest("__ZN24AppleGFXHDAWidgetFactory20createAppleHDAWidgetEP11DevIdStruct", wrapCreateAppleGFXHDAWidget, orgCreateAppleGFXHDAWidget)
+            };
+            patcher.routeMultiple(index, requests, address, size);
+            
+            if (patcher.getError() == KernelPatcher::Error::NoError) {
+                DBGLOG("hdawake", "AppleGFXHDA hooks installed");
+                progressAppleGFXHDAState |= ProcessingAppleGFXHDAState::HDAPatched;
+            } else {
+                SYSLOG("hdawake", "failed to hook AppleGFXHDA");
+                patcher.clearError();
+                return;
+            }
+        }
+    }
+}
+
 
 void HDAWAKE::processAppleHDA(KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
     if (progressAppleHDAState != ProcessingAppleHDAState::EverythingDone) {
