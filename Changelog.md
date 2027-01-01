@@ -1,6 +1,9 @@
 AudioFixup Changelog
 =============================
 
+#### v1.5.2
+- Added codec ID spoofing support to `AppleGFXHDA`.
+
 #### v1.5.1
 - Added vendor ID spoofing support to `IOHDAControllerSpoofedID` device property.
 
