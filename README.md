@@ -115,7 +115,7 @@ AudioFixup supports configurable codec and controller ID spoofing through IORegi
 
 The `IOHDACodecSpoofedID` property allows you to override the codec ID passed to Apple's HDA function-group and widget factories.
 
-The property must be injected into the corresponding `IOHDACodecDevice` through an IOKit personality.
+The property must be injected into the corresponding `IOHDACodecDevice` and/or `HDAU` through an IOKit personality.
 
 **Example: Spoof Realtek ALC215 as ALC262**
 
